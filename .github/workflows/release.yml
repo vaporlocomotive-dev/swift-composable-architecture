@@ -3,6 +3,9 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+
+permissions: {}
+
 jobs:
   project-channel:
     runs-on: ubuntu-latest
@@ -11,37 +14,50 @@ jobs:
         env:
           GITHUB_CONTEXT: ${{ toJSON(github) }}
         run: echo "$GITHUB_CONTEXT"
+      - name: Build Slack payload
+        if: success()
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+        run: |
+          jq -n \
+            --arg tag "${RELEASE_TAG}" \
+            --arg body "${RELEASE_BODY}" \
+            --arg url "${RELEASE_URL}" \
+            '{
+              text: ("swift-composable-architecture " + $tag + " has been released."),
+              blocks: [
+                {
+                  type: "header",
+                  text: {
+                    type: "plain_text",
+                    text: ("swift-composable-architecture " + $tag)
+                  }
+                },
+                {
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: (if $body == "" then "(no release notes)" else $body end)
+                  }
+                },
+                {
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: $url
+                  }
+                }
+              ]
+            }' > "${RUNNER_TEMP}/slack-payload.json"
       - name: Slack Notification on SUCCESS
         if: success()
-        uses: tokorom/action-slack-incoming-webhook@main
-        env:
-          INCOMING_WEBHOOK_URL: ${{ secrets.SLACK_PROJECT_CHANNEL_WEBHOOK_URL }}
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          text: swift-composable-architecture ${{ github.event.release.tag_name }} has been released.
-          blocks: |
-            [
-              {
-                "type": "header",
-                "text": {
-                  "type": "plain_text",
-                  "text": "swift-composable-architecture ${{ github.event.release.tag_name}}"
-                }
-              },
-              {
-                "type": "section",
-                "text": {
-                  "type": "mrkdwn",
-                  "text": ${{ toJSON(github.event.release.body) }}
-                }
-              },
-              {
-                "type": "section",
-                "text": {
-                  "type": "mrkdwn",
-                  "text": "${{ github.event.release.html_url }}"
-                }
-              }
-            ]
+          webhook: ${{ secrets.SLACK_PROJECT_CHANNEL_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload-file-path: ${{ runner.temp }}/slack-payload.json
 
   releases-channel:
     runs-on: ubuntu-latest
@@ -50,34 +66,47 @@ jobs:
         env:
           GITHUB_CONTEXT: ${{ toJSON(github) }}
         run: echo "$GITHUB_CONTEXT"
+      - name: Build Slack payload
+        if: success()
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+        run: |
+          jq -n \
+            --arg tag "${RELEASE_TAG}" \
+            --arg body "${RELEASE_BODY}" \
+            --arg url "${RELEASE_URL}" \
+            '{
+              text: ("swift-composable-architecture " + $tag + " has been released."),
+              blocks: [
+                {
+                  type: "header",
+                  text: {
+                    type: "plain_text",
+                    text: ("swift-composable-architecture " + $tag)
+                  }
+                },
+                {
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: (if $body == "" then "(no release notes)" else $body end)
+                  }
+                },
+                {
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: $url
+                  }
+                }
+              ]
+            }' > "${RUNNER_TEMP}/slack-payload.json"
       - name: Slack Notification on SUCCESS
         if: success()
-        uses: tokorom/action-slack-incoming-webhook@main
-        env:
-          INCOMING_WEBHOOK_URL: ${{ secrets.SLACK_RELEASES_WEBHOOK_URL }}
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          text: swift-composable-architecture ${{ github.event.release.tag_name }} has been released.
-          blocks: |
-            [
-              {
-                "type": "header",
-                "text": {
-                  "type": "plain_text",
-                  "text": "swift-composable-architecture ${{ github.event.release.tag_name}}"
-                }
-              },
-              {
-                "type": "section",
-                "text": {
-                  "type": "mrkdwn",
-                  "text": ${{ toJSON(github.event.release.body) }}
-                }
-              },
-              {
-                "type": "section",
-                "text": {
-                  "type": "mrkdwn",
-                  "text": "${{ github.event.release.html_url }}"
-                }
-              }
-            ]
+          webhook: ${{ secrets.SLACK_RELEASES_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload-file-path: ${{ runner.temp }}/slack-payload.json
